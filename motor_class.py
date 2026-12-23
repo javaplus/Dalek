@@ -1,86 +1,80 @@
 from machine import Pin, PWM
 import utime
-import math
+from dcmotor import DCMotor
 
 class MotorController:
-    MAX_SPEED = 65000 # Hard limit
+    MAX_SPEED = 65000  # Hard limit (duty_u16 scale; kept for game-mode compatibility)
     MIN_SPEED = 10000
-    SLEEP_TIME_MS = 1
     SPIN_LOCK_TIME = 2.5
 
     def __init__(self):
-        
         # A max speed that can be changed based on game mode or other factors
         self.max_speed = self.MAX_SPEED
-        
-        # Define motor pins
-        self.left_motor_forward = PWM(Pin(10))
-        self.left_motor_backward = PWM(Pin(11))
-        self.right_motor_forward = PWM(Pin(12))
-        self.right_motor_backward = PWM(Pin(13))
-
-        # Set PWM frequency
-        self.left_motor_forward.freq(1000)
-        self.left_motor_backward.freq(1000)
-        self.right_motor_forward.freq(1000)
-        self.right_motor_backward.freq(1000)
-        # Trim factor
         self.trim_factor = 0
+
+        # PWM enable pins for each motor
+        left_ena = PWM(Pin(3))
+        left_ena.freq(1000)
+        right_ena = PWM(Pin(6))
+        right_ena.freq(1000)
+
+        self.left_motor = DCMotor(Pin(1, Pin.OUT), Pin(2, Pin.OUT), left_ena)
+        self.right_motor = DCMotor(Pin(4, Pin.OUT), Pin(5, Pin.OUT), right_ena)
 
     def setMaxSpeed(self, speed):
         self.max_speed = speed
-        
+
     def setTrim(self, trim):
         self.trim_factor = trim
 
+    def _to_pct(self, duty):
+        """Convert a duty_u16 value (0-65535) to a DCMotor speed percentage (0-100)."""
+        return max(0, min(100, int(duty * 100 // 65535)))
+
     ### x values turn and y values are for forward and reverse
     def move(self, x: float, y: float):
-        """ Move the car based on x and y values """
-        
-        # Calculate speed based on y value
+        """Move the car based on x and y values."""
         speed = int(self.MIN_SPEED + ((abs(x) + abs(y)) * (self.max_speed - self.MIN_SPEED)))
         if speed > self.MAX_SPEED:
             speed = self.MAX_SPEED
-        #print(f"Speed: {speed}")
-        
+
         left_speed = speed
         right_speed = speed
-        if y > 0 or y < 0 : # moving forward or backwards
-            # calculate speed based on trim
-            # decrease baseline speed by factor based on trim
-            trim_adjusted_speed =  speed - (speed * (abs(self.trim_factor) * .05))
-            #print(f"trim adjusted speed:{trim_adjusted_speed}")
-            
-            # find the difference in the speed and the trim adjusted
+        if y > 0 or y < 0:  # moving forward or backwards — apply trim
+            trim_adjusted_speed = speed - (speed * (abs(self.trim_factor) * .05))
             speed_diff = speed - trim_adjusted_speed
-            #print(f"speed diff:{speed_diff}")
-            
-            # add speed_diff to one or the other motor to bring that motor up to current speed
-            left_speed = trim_adjusted_speed if (self.trim_factor > 0) else (trim_adjusted_speed + speed_diff)
-            right_speed = trim_adjusted_speed if (self.trim_factor < 0) else (trim_adjusted_speed + speed_diff)
-            left_speed = int(left_speed)
-            right_speed = int(right_speed)
-            #print(f"leflt speed:{left_speed}")
-            #print(f"right speed:{right_speed}")
+            left_speed = int(trim_adjusted_speed if (self.trim_factor > 0) else (trim_adjusted_speed + speed_diff))
+            right_speed = int(trim_adjusted_speed if (self.trim_factor < 0) else (trim_adjusted_speed + speed_diff))
 
-        self.left_motor_forward.duty_u16(left_speed if (x > 0 or y > 0) else 0)
-        self.left_motor_backward.duty_u16(left_speed if (x < 0 or y < 0) else 0)
-        self.right_motor_forward.duty_u16(right_speed if (x < 0 or y > 0) else 0)
-        self.right_motor_backward.duty_u16(right_speed if (x > 0 or y < 0) else 0)
-        
-    ### Execute a spinning manuever and stop anything else from happening.
+        # Determine direction for each motor, matching the original PWM-pin conditions.
+        # When both fwd and bwd conditions are true the motor brakes (stop).
+        left_fwd = (x > 0 or y > 0)
+        left_bwd = (x < 0 or y < 0)
+        if left_fwd and not left_bwd:
+            self.left_motor.forward(self._to_pct(left_speed))
+        elif left_bwd and not left_fwd:
+            self.left_motor.backwards(self._to_pct(left_speed))
+        else:
+            self.left_motor.stop()
+
+        right_fwd = (x < 0 or y > 0)
+        right_bwd = (x > 0 or y < 0)
+        if right_fwd and not right_bwd:
+            self.right_motor.forward(self._to_pct(right_speed))
+        elif right_bwd and not right_fwd:
+            self.right_motor.backwards(self._to_pct(right_speed))
+        else:
+            self.right_motor.stop()
+
+    ### Execute a spinning maneuver and block until complete.
     def spin_lock(self):
         print("in Spin lock")
         self.stop()
-        self.left_motor_forward.duty_u16(self.MAX_SPEED)
-        ## Sleep the bad way to keep this thread from doing anything else
+        self.left_motor.forward(100)
         utime.sleep(self.SPIN_LOCK_TIME)
-        
 
     def stop(self):
         """Stop all motors."""
-        self.left_motor_forward.duty_u16(0)
-        self.left_motor_backward.duty_u16(0)
-        self.right_motor_forward.duty_u16(0)
-        self.right_motor_backward.duty_u16(0)
+        self.left_motor.stop()
+        self.right_motor.stop()
 
