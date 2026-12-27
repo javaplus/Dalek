@@ -18,7 +18,7 @@ class MotorController:
         right_ena = PWM(Pin(2))
         right_ena.freq(1000)
 
-        self.right_motor = DCMotor(Pin(3, Pin.OUT), Pin(4, Pin.OUT), left_ena)
+        self.right_motor = DCMotor(Pin(4, Pin.OUT), Pin(3, Pin.OUT), left_ena)
         self.left_motor = DCMotor(Pin(7, Pin.OUT), Pin(8, Pin.OUT), right_ena)
 
     def setMaxSpeed(self, speed):
@@ -33,38 +33,41 @@ class MotorController:
 
     ### x values turn and y values are for forward and reverse
     def move(self, x: float, y: float):
-        """Move the car based on x and y values."""
-        speed = int(self.MIN_SPEED + ((abs(x) + abs(y)) * (self.max_speed - self.MIN_SPEED)))
-        if speed > self.MAX_SPEED:
-            speed = self.MAX_SPEED
+        """Move the car using arcade drive mixing.
 
-        left_speed = speed
-        right_speed = speed
-        if y > 0 or y < 0:  # moving forward or backwards — apply trim
-            trim_adjusted_speed = speed - (speed * (abs(self.trim_factor) * .05))
-            speed_diff = speed - trim_adjusted_speed
-            left_speed = int(trim_adjusted_speed if (self.trim_factor > 0) else (trim_adjusted_speed + speed_diff))
-            right_speed = int(trim_adjusted_speed if (self.trim_factor < 0) else (trim_adjusted_speed + speed_diff))
+        Combines throttle (y) and steering (x) into per-motor speeds so that
+        arc turns and spin turns both work correctly without stalling a motor.
+        """
+        # Arcade drive mixing: left and right get opposite steer contributions
+        left = y + x
+        right = y - x
 
-        # Determine direction for each motor, matching the original PWM-pin conditions.
-        # When both fwd and bwd conditions are true the motor brakes (stop).
-        left_fwd = (x > 0 or y > 0)
-        left_bwd = (x < 0 or y < 0)
-        if left_fwd and not left_bwd:
-            self.left_motor.forward(self._to_pct(left_speed))
-        elif left_bwd and not left_fwd:
-            self.left_motor.backwards(self._to_pct(left_speed))
+        # Normalize so neither side exceeds the -1..1 range (diagonal joystick)
+        scale = max(abs(left), abs(right), 1.0)
+        left /= scale
+        right /= scale
+
+        # Apply trim to compensate for motor drift during straight driving
+        if y != 0 and self.trim_factor != 0:
+            trim = abs(self.trim_factor) * 0.05
+            if self.trim_factor > 0:
+                left *= (1.0 - trim)
+            else:
+                right *= (1.0 - trim)
+
+        self._apply_motor(self.left_motor, left)
+        self._apply_motor(self.right_motor, right)
+
+    def _apply_motor(self, motor, value: float):
+        """Drive a motor with a signed -1..1 value. Positive=forward, negative=backward."""
+        if value > 0:
+            duty = int(self.MIN_SPEED + value * (self.max_speed - self.MIN_SPEED))
+            motor.forward(self._to_pct(duty))
+        elif value < 0:
+            duty = int(self.MIN_SPEED + abs(value) * (self.max_speed - self.MIN_SPEED))
+            motor.backwards(self._to_pct(duty))
         else:
-            self.left_motor.stop()
-
-        right_fwd = (x < 0 or y > 0)
-        right_bwd = (x > 0 or y < 0)
-        if right_fwd and not right_bwd:
-            self.right_motor.forward(self._to_pct(right_speed))
-        elif right_bwd and not right_fwd:
-            self.right_motor.backwards(self._to_pct(right_speed))
-        else:
-            self.right_motor.stop()
+            motor.stop()
 
     ### Execute a spinning maneuver and block until complete.
     def spin_lock(self):
