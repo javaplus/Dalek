@@ -43,11 +43,11 @@ ir_receiver = NEC_8(Pin(28, Pin.IN), ir_callback)
 rgb = RGBLED(red = 22, green = 21, blue = 20)
 
 # ROVER_NAME needs to be a unique name for your rover.  It will be the advertised bluetooth device name
-ROVER_NAME = "Put Your Unique Groovy Shark Name Here"
+ROVER_NAME = "Dalek"
 
 # SHARK_ID is the unique 8-bit numeric ID (0–255) for this rover.
 # It is transmitted as the NEC address and data payload when firing.
-SHARK_ID = 1
+SHARK_ID = 42
 
 laser = IRLaser(16, ROVER_NAME, SHARK_ID)
 

@@ -3,7 +3,7 @@ import utime
 from dcmotor import DCMotor
 
 class MotorController:
-    MAX_SPEED = 65000  # Hard limit (duty_u16 scale; kept for game-mode compatibility)
+    MAX_SPEED = 65535  # Hard limit (duty_u16 scale; kept for game-mode compatibility)
     MIN_SPEED = 10000
     SPIN_LOCK_TIME = 2.5
 
@@ -13,13 +13,13 @@ class MotorController:
         self.trim_factor = 0
 
         # PWM enable pins for each motor
-        left_ena = PWM(Pin(3))
+        left_ena = PWM(Pin(6))
         left_ena.freq(1000)
-        right_ena = PWM(Pin(6))
+        right_ena = PWM(Pin(2))
         right_ena.freq(1000)
 
-        self.left_motor = DCMotor(Pin(1, Pin.OUT), Pin(2, Pin.OUT), left_ena)
-        self.right_motor = DCMotor(Pin(4, Pin.OUT), Pin(5, Pin.OUT), right_ena)
+        self.right_motor = DCMotor(Pin(3, Pin.OUT), Pin(4, Pin.OUT), left_ena)
+        self.left_motor = DCMotor(Pin(7, Pin.OUT), Pin(8, Pin.OUT), right_ena)
 
     def setMaxSpeed(self, speed):
         self.max_speed = speed
