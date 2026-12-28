@@ -22,6 +22,12 @@ from drivegame import DriveGame
 
 # After being hit you are immune for 2 seconds
 HIT_DEBOUNCE_TIME = 2000
+EYE_PWM_PIN = 18
+EYE_PWM_FREQ = 1000
+EYE_MIN_DUTY = 32768  # 50% of 16-bit duty cycle
+EYE_MAX_DUTY = 65535  # 100% of 16-bit duty cycle
+EYE_DUTY_STEP = 1024
+EYE_STEP_DELAY_S = 0.03
 
 # IR hit flag and received values — written in the NEC callback (soft ISR),
 # read and cleared in the read_ir_receiver() async task.
@@ -69,6 +75,8 @@ hitevent = HitEvent()
 
 # Instantiate the FireEvent so it can be emmitted when fire button is pressed:
 fireevent = FireEvent()
+eye_pwm = PWM(Pin(EYE_PWM_PIN))
+eye_pwm.freq(EYE_PWM_FREQ)
 
 
 ## to select the game mode
@@ -133,7 +141,26 @@ async def read_ir_receiver():
 
         await asyncio.sleep(0.01)  # Yield control to other tasks
 
-    
+async def pulse_eye():
+    duty = EYE_MIN_DUTY
+    step = EYE_DUTY_STEP
+    eye_pwm.duty_u16(duty)
+
+    try:
+        while True:
+            eye_pwm.duty_u16(duty)
+            duty += step
+            if duty >= EYE_MAX_DUTY:
+                duty = EYE_MAX_DUTY
+                step = -EYE_DUTY_STEP
+            elif duty <= EYE_MIN_DUTY:
+                duty = EYE_MIN_DUTY
+                step = EYE_DUTY_STEP
+            await asyncio.sleep(EYE_STEP_DELAY_S)
+    finally:
+        eye_pwm.duty_u16(0)
+        eye_pwm.deinit()
+
     
 async def execute_command(command_with_data, characteristic):
     """ Control the remote control car based on the command received """
@@ -240,7 +267,8 @@ async def main():
     while True:        
         tasks = [
             asyncio.create_task(advertise_n_wait_for_connect()),
-            asyncio.create_task(read_ir_receiver())
+            asyncio.create_task(read_ir_receiver()),
+            asyncio.create_task(pulse_eye())
         ]
         await asyncio.gather(*tasks)
 
