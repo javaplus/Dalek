@@ -20,6 +20,11 @@ class BaseGame:
     ## implement on Fire.
     def onFire(self):
        pass
+
+    ## implement on Directional Hit — called with the sensor that was struck.
+    ## direction is one of: 'front', 'left', 'right', 'rear'
+    def onDirectionalHit(self, direction):
+        pass
     
 
     

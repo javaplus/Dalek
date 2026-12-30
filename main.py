@@ -18,6 +18,7 @@ from buzzer import Buzzer
 from fireevent import FireEvent
 from irlaser import IRLaser
 from drivegame import DriveGame
+from corralgame import CorralGame
 
 
 # After being hit you are immune for 2 seconds
@@ -29,21 +30,49 @@ EYE_MAX_DUTY = 65535  # 100% of 16-bit duty cycle
 EYE_DUTY_STEP = 1024
 EYE_STEP_DELAY_S = 0.03
 
-# IR hit flag and received values — written in the NEC callback (soft ISR),
+# IR hit flags and received values — written in NEC callbacks (soft ISR),
 # read and cleared in the read_ir_receiver() async task.
-_ir_hit = False
+_front_ir_hit = False
+_left_ir_hit  = False
+_right_ir_hit = False
+_rear_ir_hit  = False
 _ir_addr = 0
 _ir_data = 0
 
-def ir_callback(data, addr, ctrl):
-    global _ir_hit, _ir_addr, _ir_data
-    if data >= 0:  # data < 0 is an NEC repeat code; ignore it
+def ir_callback_front(data, addr, ctrl):
+    global _front_ir_hit, _ir_addr, _ir_data
+    if data >= 0:
         _ir_addr = addr
         _ir_data = data
-        _ir_hit = True  # set last so addr/data are valid when the flag is seen
+        _front_ir_hit = True
 
-# IR receiver on pin 28 (TSOP38238) — begins listening immediately
-ir_receiver = NEC_8(Pin(28, Pin.IN), ir_callback)
+def ir_callback_left(data, addr, ctrl):
+    global _left_ir_hit, _ir_addr, _ir_data
+    if data >= 0:
+        _ir_addr = addr
+        _ir_data = data
+        _left_ir_hit = True
+
+def ir_callback_right(data, addr, ctrl):
+    global _right_ir_hit, _ir_addr, _ir_data
+    if data >= 0:
+        _ir_addr = addr
+        _ir_data = data
+        _right_ir_hit = True
+
+def ir_callback_rear(data, addr, ctrl):
+    global _rear_ir_hit, _ir_addr, _ir_data
+    if data >= 0:
+        _ir_addr = addr
+        _ir_data = data
+        _rear_ir_hit = True
+
+# IR receivers (TSOP38238) — begin listening immediately
+# Front: pin 28 (original), Left: pin 9, Right: pin 10, Rear: pin 11
+ir_front = NEC_8(Pin(28, Pin.IN), ir_callback_front)
+ir_left  = NEC_8(Pin(9,  Pin.IN), ir_callback_left)
+ir_right = NEC_8(Pin(10, Pin.IN), ir_callback_right)
+ir_rear  = NEC_8(Pin(11, Pin.IN), ir_callback_rear)
 
 # RGB  status lights for indicating advertising, connected, and commands recieved.
 rgb = RGBLED(red = 22, green = 21, blue = 20)
@@ -72,6 +101,8 @@ motor_controller = MotorController()
 
 # Instantiate the HitEvent so it can be fired when hit:
 hitevent = HitEvent()
+# Directional hit event — carries which sensor was struck ('front','left','right','rear')
+directional_hitevent = HitEvent()
 
 # Instantiate the FireEvent so it can be emmitted when fire button is pressed:
 fireevent = FireEvent()
@@ -93,18 +124,23 @@ def setGameMode(gamemode, motor_controller, rgb, laser, buzzer):
         elif gamemode == "wtf":
             print("WTF mode")
             return WTFGame(motor_controller, rgb, laser, buzzer)
+        elif gamemode == "corral":
+            print("Corral mode")
+            return CorralGame(motor_controller, rgb, laser, buzzer)
         else:
             print("Default mode")
             return DriveGame(motor_controller, rgb, laser, buzzer)
     
 def initializeGame(gamemode):
     global hitevent
+    global directional_hitevent
     global laser
     global buzzer
     global fireevent
     
-    # reset HitEvent to remove previous subscribers
+    # reset events to remove previous subscribers
     hitevent.reset()
+    directional_hitevent.reset()
     fireevent.reset()
     
     # get the game
@@ -113,28 +149,41 @@ def initializeGame(gamemode):
     # setup game
     game.setup()
 
-    ## Set the method to be called when hitevent fires!
+    ## Set the method to be called when events fire
     hitevent.subscribe(game.onHit)
+    directional_hitevent.subscribe(game.onDirectionalHit)
     fireevent.subscribe(game.onFire)
 
 
 
-### Polls the IR hit flag set by ir_callback() and fires hitevent
-### when a valid NEC signal is received, with debounce protection.
+### Polls the IR hit flags set by callbacks and fires both hitevent and
+### directional_hitevent when a valid NEC signal is received, with debounce protection.
 async def read_ir_receiver():
-    global _ir_hit
+    global _front_ir_hit, _left_ir_hit, _right_ir_hit, _rear_ir_hit
     hit_debounce_counter = utime.ticks_ms()
     print("IR receiver listening")
     while True:
-        if _ir_hit:
-            addr = _ir_addr
-            data = _ir_data
-            _ir_hit = False
-            print(f"IR hit! shark_id:{addr} data:{data}")
+        hit_direction = None
+        if _front_ir_hit:
+            _front_ir_hit = False
+            hit_direction = 'front'
+        elif _left_ir_hit:
+            _left_ir_hit = False
+            hit_direction = 'left'
+        elif _right_ir_hit:
+            _right_ir_hit = False
+            hit_direction = 'right'
+        elif _rear_ir_hit:
+            _rear_ir_hit = False
+            hit_direction = 'rear'
+
+        if hit_direction is not None:
+            print(f"IR hit! direction:{hit_direction} shark_id:{_ir_addr} data:{_ir_data}")
             current_time = utime.ticks_ms()
             time_passed = utime.ticks_diff(current_time, hit_debounce_counter)
             if time_passed > HIT_DEBOUNCE_TIME:
                 hitevent.fire()
+                directional_hitevent.fire(hit_direction)
                 hit_debounce_counter = utime.ticks_ms()
             else:
                 print("no fire event because of debounce")
