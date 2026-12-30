@@ -24,7 +24,7 @@ from drivegame import DriveGame
 HIT_DEBOUNCE_TIME = 2000
 EYE_PWM_PIN = 18
 EYE_PWM_FREQ = 1000
-EYE_MIN_DUTY = 32768  # 50% of 16-bit duty cycle
+EYE_MIN_DUTY = 1000  # low end of 16-bit duty cycle
 EYE_MAX_DUTY = 65535  # 100% of 16-bit duty cycle
 EYE_DUTY_STEP = 1024
 EYE_STEP_DELAY_S = 0.03
