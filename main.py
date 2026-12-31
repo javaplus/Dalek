@@ -123,7 +123,7 @@ def setGameMode(gamemode, motor_controller, rgb, laser, buzzer):
             # Return Hungry game impl
         elif gamemode == "wtf":
             print("WTF mode")
-            return WTFGame(motor_controller, rgb, laser, buzzer)
+            return CorralGame(motor_controller, rgb, laser, buzzer)
         elif gamemode == "corral":
             print("Corral mode")
             return CorralGame(motor_controller, rgb, laser, buzzer)
