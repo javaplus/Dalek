@@ -4,7 +4,7 @@ from basegame import BaseGame
 # --- Tune these during testing ---
 CORRAL_SPEED = 0.90          # Motor power, 0.0–1.0  (0.90 = 90 %)
 CORRAL_MOVE_DURATION = 1   # Seconds to run the motors after each hit
-
+CORRAL_TURN_DURATION = .5   # Seconds to run the motors after each hit
 
 class CorralGame(BaseGame):
     """Corral mode — other robots herd this robot using IR hits.
@@ -42,7 +42,10 @@ class CorralGame(BaseGame):
 
     async def _move(self, x, y):
         self.motor_controller.move(x, y)
-        await asyncio.sleep(CORRAL_MOVE_DURATION)
+        if x != 0 and y == 0:
+            await asyncio.sleep(CORRAL_TURN_DURATION)
+        else:
+            await asyncio.sleep(CORRAL_MOVE_DURATION)
         self.motor_controller.stop()
 
     async def _flash_hit(self):
