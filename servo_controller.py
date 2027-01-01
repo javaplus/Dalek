@@ -8,10 +8,10 @@ SERVO_MIN_US    = 900   # µs — full clockwise limit   (HS-425BB spec: 900 µs
 SERVO_MAX_US    = 2100  # µs — full counter-clockwise limit (HS-425BB spec: 2100 µs)
 SERVO_FREQ      = 50    # Hz — standard RC hobby servo frequency
 MAX_PAN_DEG     = 45    # hard limit — servo must never move more than ±45° from centre
-PAN_ANGLE_DEG   = 30    # degrees of pan applied at full lateral input (±1.0)
-SWEEP_ANGLE_DEG = 30    # degrees swept each side during a fire sweep
-SMOOTH_STEP_DEG = 2     # degrees moved per smoothing tick (lower = smoother)
-SMOOTH_STEP_MS  = 30    # milliseconds between smoothing ticks
+PAN_ANGLE_DEG   = 40    # degrees of pan applied at full lateral input (±1.0)
+SWEEP_ANGLE_DEG = 40    # degrees swept each side during a fire sweep
+SMOOTH_STEP_DEG = 3     # degrees moved per smoothing tick (lower = smoother)
+SMOOTH_STEP_MS  = 35    # milliseconds between smoothing ticks
 # ─────────────────────────────────────────────────────────────────────────────
 
 _US_PER_DEG = (SERVO_MAX_US - SERVO_MIN_US) / 180.0
