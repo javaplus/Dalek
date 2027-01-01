@@ -7,7 +7,7 @@ import utime
 from picozero import RGBLED
 
 # Same pins as main.py
-rgb = RGBLED(red=22, green=21, blue=20)
+rgb = RGBLED(red=12, green=21, blue=20)
 
 COLORS = [
     ("RED",   (255,   0,   0)),
