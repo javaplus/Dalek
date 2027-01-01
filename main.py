@@ -23,7 +23,7 @@ from corralgame import CorralGame
 
 # After being hit you are immune for 2 seconds
 HIT_DEBOUNCE_TIME = 2000
-EYE_PWM_PIN = 18
+EYE_PWM_PIN = 19
 EYE_PWM_FREQ = 1000
 EYE_MIN_DUTY = 1000  # low end of 16-bit duty cycle
 EYE_MAX_DUTY = 65535  # 100% of 16-bit duty cycle
@@ -75,7 +75,7 @@ ir_right = NEC_8(Pin(10, Pin.IN), ir_callback_right)
 ir_rear  = NEC_8(Pin(11, Pin.IN), ir_callback_rear)
 
 # RGB  status lights for indicating advertising, connected, and commands recieved.
-rgb = RGBLED(red = 22, green = 21, blue = 20)
+rgb = RGBLED(red = 12, green = 21, blue = 20)
 
 # ROVER_NAME needs to be a unique name for your rover.  It will be the advertised bluetooth device name
 ROVER_NAME = "Dalek"

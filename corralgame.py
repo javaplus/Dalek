@@ -18,7 +18,7 @@ class CorralGame(BaseGame):
     """
 
     def setup(self):
-        self.rgb.color = (255, 165, 0)  # orange: easy to see on the field
+        self.rgb.color = (255, 255, 255)  # orange: easy to see on the field
         self.laser.turnOff()
         self.motor_controller.stop()
 
@@ -31,7 +31,7 @@ class CorralGame(BaseGame):
         elif direction == 'right':
             asyncio.create_task(self._move(-CORRAL_TURN_SPEED, 0, (255, 0, 0)))      # red
         elif direction == 'left':
-            asyncio.create_task(self._move(CORRAL_TURN_SPEED, 0, (255, 255, 0)))     # yellow
+            asyncio.create_task(self._move(CORRAL_TURN_SPEED, 0, (255, 155, 0)))     # yellow
 
     async def _move(self, x, y, color):
         self.rgb.color = color
@@ -41,4 +41,4 @@ class CorralGame(BaseGame):
         else:
             await asyncio.sleep(CORRAL_MOVE_DURATION)
         self.motor_controller.stop()
-        self.rgb.color = (255, 165, 0)      # back to orange
+        self.rgb.color = (255, 255, 255)      # back to white
