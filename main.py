@@ -19,6 +19,7 @@ from fireevent import FireEvent
 from irlaser import IRLaser
 from drivegame import DriveGame
 from corralgame import CorralGame
+from servo_controller import ServoController, PAN_ANGLE_DEG
 
 
 # After being hit you are immune for 2 seconds
@@ -99,6 +100,9 @@ buzzer = Buzzer(15)
 # Instantiate the motor controller
 motor_controller = MotorController()
 
+# Instantiate the servo controller (GP26, smooth pan & fire sweep)
+servo_controller = ServoController()
+
 # Instantiate the HitEvent so it can be fired when hit:
 hitevent = HitEvent()
 # Directional hit event — carries which sensor was struck ('front','left','right','rear')
@@ -111,7 +115,7 @@ eye_pwm.freq(EYE_PWM_FREQ)
 
 
 ## to select the game mode
-def setGameMode(gamemode, motor_controller, rgb, laser, buzzer):
+def setGameMode(gamemode, motor_controller, rgb, laser, buzzer, servo=None):
         if gamemode == "virus":
             print("Virus mode")
             return VirusGame(motor_controller, rgb, laser, buzzer)
@@ -123,13 +127,13 @@ def setGameMode(gamemode, motor_controller, rgb, laser, buzzer):
             # Return Hungry game impl
         elif gamemode == "wtf":
             print("WTF mode")
-            return CorralGame(motor_controller, rgb, laser, buzzer)
+            return CorralGame(motor_controller, rgb, laser, buzzer, servo)
         elif gamemode == "corral":
             print("Corral mode")
-            return CorralGame(motor_controller, rgb, laser, buzzer)
+            return CorralGame(motor_controller, rgb, laser, buzzer, servo)
         else:
             print("Default mode")
-            return DriveGame(motor_controller, rgb, laser, buzzer)
+            return DriveGame(motor_controller, rgb, laser, buzzer, servo)
     
 def initializeGame(gamemode):
     global hitevent
@@ -144,7 +148,7 @@ def initializeGame(gamemode):
     fireevent.reset()
     
     # get the game
-    game = setGameMode(gamemode, motor_controller, rgb, laser, buzzer)
+    game = setGameMode(gamemode, motor_controller, rgb, laser, buzzer, servo_controller)
 
     # setup game
     game.setup()
@@ -225,7 +229,10 @@ async def execute_command(command_with_data, characteristic):
     if command == "move":
         move_directions = command_data.split(',')
         if len(move_directions) >= 2:
-            motor_controller.move(float(move_directions[0]), float(move_directions[1]))
+            x_val = float(move_directions[0])
+            y_val = float(move_directions[1])
+            motor_controller.move(x_val, y_val)
+            servo_controller.pan_for_movement(x_val)
         else:            
             print(f"Invalid move command {move_directions}")
     elif command == "rgb":
@@ -233,6 +240,7 @@ async def execute_command(command_with_data, characteristic):
         rgb.color = tuple(map(int, command_data.split(',')))
     elif command == "stop":
         motor_controller.stop()
+        servo_controller.center()
     elif command == "game": ## TODO: change to whatever the game mode command is
         gamemode = command_data
         print("game mode = " + str(gamemode))
@@ -317,7 +325,8 @@ async def main():
         tasks = [
             asyncio.create_task(advertise_n_wait_for_connect()),
             asyncio.create_task(read_ir_receiver()),
-            asyncio.create_task(pulse_eye())
+            asyncio.create_task(pulse_eye()),
+            asyncio.create_task(servo_controller.run()),
         ]
         await asyncio.gather(*tasks)
 

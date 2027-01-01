@@ -31,6 +31,9 @@ class DriveGame(BaseGame):
         self.laser.fire(5)
         ## Play a beep sound
         self.buzzer.buzzTimeNFreq(.25,50)
+        ## Sweep the servo left → right → centre
+        if self.servo:
+            asyncio.create_task(self.servo.sweep())
     
 
     

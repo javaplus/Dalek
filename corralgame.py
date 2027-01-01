@@ -33,12 +33,20 @@ class CorralGame(BaseGame):
         elif direction == 'left':
             asyncio.create_task(self._move(CORRAL_TURN_SPEED, 0, (255, 155, 0)))     # yellow
 
+    def onFire(self):
+        if self.servo:
+            asyncio.create_task(self.servo.sweep())
+
     async def _move(self, x, y, color):
         self.rgb.color = color
+        if self.servo:
+            self.servo.pan_for_movement(x)   # pan in the direction of movement
         self.motor_controller.move(x, y)
         if x != 0 and y == 0:
             await asyncio.sleep(CORRAL_TURN_DURATION)
         else:
             await asyncio.sleep(CORRAL_MOVE_DURATION)
         self.motor_controller.stop()
+        if self.servo:
+            self.servo.center()              # return to neutral after move
         self.rgb.color = (255, 255, 255)      # back to white
